@@ -1,10 +1,10 @@
 # Análise Habitacional — Predição de Preços Imobiliários na Califórnia
 
-![Status](https://img.shields.io/badge/status-em%20andamento-yellow)
+![Status](https://img.shields.io/badge/status-conclu%C3%ADdo-brightgreen)
 ![Python](https://img.shields.io/badge/Python-3.x-blue)
 ![Scikit-Learn](https://img.shields.io/badge/Scikit--Learn-Regress%C3%A3o-orange)
 
-Modelo de aprendizado de máquina para estimar o valor médio de imóveis por região no estado da Califórnia a partir de indicadores do Censo dos EUA, servindo de insumo para decisões de investimento imobiliário.
+Modelo de aprendizado de máquina de ponta a ponta para estimar o valor médio de imóveis por região no estado da Califórnia a partir de indicadores do Censo dos EUA, servindo de insumo para decisões de investimento imobiliário.
 
 📓 **Notebook principal:** [`Machine Learning - Analise Habitacional.ipynb`](./Machine%20Learning%20-%20Analise%20Habitacional.ipynb)  
 📊 **Base versionada:** [`Bases de Dados/housing.csv`](./Bases%20de%20Dados/housing.csv)
@@ -60,65 +60,67 @@ Cada linha representa um **grupo de bairros** (chamado aqui de **Região**), a m
 | `population` | `float64` | 20.640 | População residente na região |
 | `households` | `float64` | 20.640 | Número total de domicílios |
 | `median_income` | `float64` | 20.640 | Renda média dos moradores |
-| `median_house_value` | `float64` | 20.640 | **Alvo:** preço médio dos imóveis na região |
+| `median_house_value` | `float64` | 20.640 | **Alvo:** preço médio dos imóveis na região (teto em `$500.001`) |
 | `ocean_proximity` | `object` | 20.640 | Proximidade do oceano (`<1H OCEAN`: 9.136; `INLAND`: 6.551; `NEAR OCEAN`: 2.658; `NEAR BAY`: 2.290; `ISLAND`: 5) |
 
 ---
 
-## Etapas Concluídas e Resultados
+## Desenvolvimento e Metodologia
 
 ### 1. Obtenção, Inspeção e Particionamento Estratificado
-- Coleta automatizada via `carrega_dados_do_dataset()` (`datasets/housing/housing.csv`) e análise exploratória inicial (`info()`, `describe()`, `value_counts()` e histogramas).
-- Comparação entre amostragem aleatória simples, particionamento por hash (`crc32` com índice e chave geográfica `longitude * 1000 + latitude`) e **amostragem estratificada por faixas de renda** (`StratifiedShuffleSplit`, 80% treino / 20% teste → `16.512` e `4.128` instâncias), adotada no fluxo principal.
+- Coleta automatizada via `carrega_dados_do_dataset()` (`datasets/housing/housing.csv`) e inspeção inicial (`head()`, `info()`, `describe()`, `value_counts()` e histogramas).
+- Comparação prática entre amostragem aleatória simples, particionamento determinístico por hash (`crc32` via índice e chave geográfica `longitude * 1000 + latitude`) e **amostragem estratificada por faixas de renda** (`StratifiedShuffleSplit`, `test_size=0.2`, `random_state=42` → `16.512` amostras de treino e `4.128` de teste), adotada no fluxo principal.
 
-### 2. Análise Geográfica e Correlações
-- Mapas de dispersão espacial (`longitude` × `latitude`) evidenciando densidade populacional (`alpha=0.2`) e concentração de maiores valores imobiliários próximos à costa.
-- **Correlação de Pearson (`r`) com `median_house_value`:** `median_income` destacou-se como o preditor mais forte (**`+0,688`**), seguida por `latitude` (`-0,140`), `total_rooms` (`+0,137`) e `housing_median_age` (`+0,102`).
+### 2. Análise Exploratória e Correlações
+- Mapas de dispersão espacial (`longitude` × `latitude`) destacando adensamento populacional (`alpha=0.2`) e concentração de imóveis mais valorizados nas áreas costeiras.
+- **Correlação de Pearson (`r`) com `median_house_value`:** `median_income` apresentou-se como o preditor individual mais forte (**`+0,688`**), seguida por `latitude` (`-0,140`), `total_rooms` (`+0,137`) e `housing_median_age` (`+0,102`).
 
 ### 3. Preparação dos Dados e Pipeline de Pré-processamento
-Após experimentação individual com `SimpleImputer`, `OrdinalEncoder`, `OneHotEncoder`, `MinMaxScaler` e `FunctionTransformer(np.log)`, foi construído um **`ColumnTransformer` unificado** que transforma os dados brutos em **24 atributos prontos para modelagem**:
+Após testes isolados com `SimpleImputer`, `OrdinalEncoder`, `OneHotEncoder`, `MinMaxScaler` e `FunctionTransformer(np.log)`, foi estruturado um **`ColumnTransformer` unificado** com transformador geográfico customizado (`ClusterSimilarity` via `KMeans` + `rbf_kernel`):
 
-| Bloco do Pipeline | Atributos de Entrada | Transformações Aplicadas | Saída |
-| :--- | :--- | :--- | :---: |
-| `bedrooms`, `rooms_per_house`, `people_per_house` | Pares de colunas habitacionais/populacionais | `SimpleImputer(median)` → razão entre colunas (`FunctionTransformer`) → `StandardScaler` | 3 atributos de proporção |
-| `log` | `total_bedrooms`, `total_rooms`, `population`, `households`, `median_income` | `SimpleImputer(median)` → `np.log` (tratamento de cauda longa) → `StandardScaler` | 5 atributos log-padronizados |
-| `geo` | `latitude`, `longitude` | Transformador customizado `ClusterSimilarity` (`KMeans` + `rbf_kernel`, `n_clusters=10`, `gamma=1.0`) | 10 similaridades de cluster |
-| `cat` | `ocean_proximity` | `SimpleImputer(most_frequent)` → `OneHotEncoder(handle_unknown="ignore")` | 5 colunas binárias |
-| `remainder` | `housing_median_age` | `SimpleImputer(median)` → `StandardScaler` | 1 atributo padronizado |
-
-### 4. Treinamento, Validação Cruzada e Aperfeiçoamento
-Os modelos foram avaliados de forma incremental em pipelines completos (`preprocessing` + estimador):
-
-| Modelo | Avaliação | Resultado Obtido | Diagnóstico |
-| :--- | :--- | :--- | :--- |
-| `LinearRegression` | Treino completo | **RMSE = `68.972,89`** | *Underfitting* (subajuste) |
-| `DecisionTreeRegressor` | Treino completo | **MSE = `0,0`** | *Overfitting* severo |
-| `DecisionTreeRegressor` | Validação Cruzada (`cv=10`) | **MSE médio = `4,43 × 10⁹`** *(RMSE equiv. ≈ `66.559`)* | Alta variância em dados não vistos |
-| `RandomForestRegressor` | Validação Cruzada (`cv=10`) | **MSE médio = `2,21 × 10⁹`** *(RMSE equiv. ≈ `47.062`)* | Melhor desempenho entre os candidatos |
-
-#### Otimização de Hiperparâmetros
-- **`GridSearchCV`:** busca em duas grades sobre `preprocessing__geo__n_clusters` (`[5, 8, 10, 15]`) e `random_forest__max_features` (`[4, 6, 8, 10]`), totalizando **15 combinações × 5 folds (75 ajustes)**. Melhor configuração encontrada:
-  - `preprocessing__geo__n_clusters = 15`
-  - `random_forest__max_features = 6`
-- **`RandomizedSearchCV`:** busca aleatória (`n_iter=10`, `cv=3`, `scoring="neg_root_mean_squared_error"`) com distribuições `randint` em `n_clusters ∈ [3, 50)` e `max_features ∈ [2, 20)`, com o melhor estimador salvo em `final_model`.
+| Bloco do Pipeline | Atributos de Entrada | Transformações Aplicadas |
+| :--- | :--- | :--- |
+| `bedrooms`, `rooms_per_house`, `people_per_house` | Pares habitacionais e populacionais | `SimpleImputer(median)` → razão entre colunas (`FunctionTransformer`) → `StandardScaler` |
+| `log` | `total_bedrooms`, `total_rooms`, `population`, `households`, `median_income` | `SimpleImputer(median)` → `np.log` (tratamento de cauda longa) → `StandardScaler` |
+| `geo` | `latitude`, `longitude` | `ClusterSimilarity` (`KMeans` + `rbf_kernel`, `gamma=1.0`, `n_clusters` ajustável — 10 no baseline, 45 no modelo final) |
+| `cat` | `ocean_proximity` | `SimpleImputer(most_frequent)` → `OneHotEncoder(handle_unknown="ignore")` |
+| `remainder` | `housing_median_age` | `SimpleImputer(median)` → `StandardScaler` |
 
 ---
 
-## Roadmap e Próximos Passos
+## Resultados e Avaliação
 
-O notebook encontra-se atualmente na etapa de **Análise dos Melhores Modelos e seus Erros**:
+### Comparação dos Modelos e Otimização
 
-- [x] Enquadramento do problema, hipóteses e métrica (RMSE)
-- [x] Coleta automatizada, inspeção exploratória e visualização geográfica
-- [x] Divisão estratificada em treino e teste baseada em faixas de renda
-- [x] Preparação de dados, engenharia de atributos e pipeline `ColumnTransformer` (24 features)
-- [x] Treinamento e validação cruzada (`LinearRegression`, `DecisionTreeRegressor`, `RandomForestRegressor`)
-- [x] Ajuste fino de hiperparâmetros (`GridSearchCV` e `RandomizedSearchCV`)
-- [ ] **Análise dos melhores modelos e seus erros (etapa atual):**
-  - Inspeção da importância relativa de cada atributo (`feature_importances_`)
-  - Diagnóstico de erros específicos e oportunidade de descartar atributos pouco úteis
-- [ ] **Avaliação no conjunto de teste estratificado:** medição do RMSE final e cálculo do intervalo de confiança de 95%
-- [ ] **Persistência e entrega:** serialização do pipeline treinado (ex.: `joblib`) para consumo na etapa de análise de investimentos
+| Etapa / Modelo | Estratégia de Avaliação | Métrica Registrada | RMSE Equivalente | Diagnóstico |
+| :--- | :--- | :--- | :---: | :--- |
+| `LinearRegression` | Treino completo | RMSE = `68.972,89` | `68.972,89` | *Underfitting* (subajuste) |
+| `DecisionTreeRegressor` | Treino completo | MSE = `0,0` | `0,00` | *Overfitting* severo |
+| `DecisionTreeRegressor` | Validação Cruzada (`cv=10`) | MSE médio = `4,43 × 10⁹` | `~66.559` | Alta variância em dados não vistos |
+| `RandomForestRegressor` (base) | Validação Cruzada (`cv=10`) | MSE médio = `2,21 × 10⁹` | `~47.062` | Melhor desempenho entre os modelos base |
+| `RandomForestRegressor` (`GridSearchCV`) | 15 combinações × `cv=5` (75 ajustes) | MSE médio = `1,85 × 10⁹` (`n_clusters=15`, `max_features=6`) | `~43.054` | Ganho consistente com ajuste de hiperparâmetros |
+| **`RandomForestRegressor` (`RandomizedSearchCV` — `final_model`)** | **Conjunto de Teste Estratificado (`4.128` amostras)** | **MSE = `1.717.732.227,92`** | **`41.445,53`** | **Modelo final validado** |
+
+### Ajuste Fino e Importância dos Atributos (`final_model`)
+- O `RandomizedSearchCV` (`n_iter=10`, `cv=3`, `scoring="neg_root_mean_squared_error"`, `random_state=42`) explorou `n_clusters ∈ [3, 50)` e `max_features ∈ [2, 20)`, selecionando um pipeline final com **45 clusters geográficos**.
+- A inspeção de `feature_importances_` evidenciou o peso da **renda média transformada**, da condição de região interiorana (`cat__ocean_proximity_INLAND`: **`0,0734`**), das **razões criadas na engenharia de atributos** (`bedrooms__ratio`: **`0,0656`**; `rooms_per_house__ratio`: **`0,0536`**; `people_per_house__ratio`: **`0,0460`**) e dos principais clusters geográficos (como `geo__Cluster 30 similarity`: **`0,0418`**).
+- As demais categorias de proximidade com o oceano apresentaram contribuição residual (`<1H OCEAN`: `0,0018`; `NEAR OCEAN`: `0,0015`; `NEAR BAY`: `0,0004`; `ISLAND`: `0,00003`), indicando que os clusters espaciais e o indicador `INLAND` já capturam quase toda a informação de localização relevante.
+
+### Intervalo de Confiança (Conjunto de Testes)
+Aplicando a distribuição *t* de Student (`scipy.stats.t.interval`) sobre os erros quadráticos das predições em `strat_test_set`, o **intervalo de confiança de 95% para o RMSE final** é:
+
+```text
+RMSE final: 41.445,53
+IC 95%:     [39.293,56 ; 43.491,16]
+```
+
+---
+
+## Possíveis Evoluções Futuras
+
+- [ ] Testar a remoção das categorias menos informativas de `ocean_proximity` para simplificar o modelo mantendo o desempenho.
+- [ ] Serializar o `final_model` com `joblib` para reutilização fora do notebook.
+- [ ] Expor as predições via API ou rotina em lote para integração com o componente de análise de investimentos.
 
 ---
 
