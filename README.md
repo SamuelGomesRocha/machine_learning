@@ -11,9 +11,9 @@ Repositório de estudos práticos, anotações e implementações de projetos de
 
 ## Projetos
 
-| Diretório | Projeto | Abordagem | Status |
+| Diretório | Projeto | Abordagem e Técnicas | Status |
 | :--- | :--- | :--- | :---: |
-| [`Análise Habitacional/`](./An%C3%A1lise%20Habitacional/README.md) | Predição de Preços Imobiliários na Califórnia | Regressão Supervisionada (RMSE) | 🚧 Em andamento |
+| [`Análise Habitacional/`](./An%C3%A1lise%20Habitacional/README.md) | Predição de Preços Imobiliários na Califórnia | Regressão Supervisionada, Pipelines (`ColumnTransformer`), `RandomForestRegressor`, `GridSearchCV` e `RandomizedSearchCV` | 🚧 Em andamento *(análise de erros e teste final)* |
 | *Próximos projetos...* | *Classificação, Treinamento de Modelos, Redes Neurais, etc.* | — | 📌 Planejado |
 
 ---
@@ -30,7 +30,7 @@ machine_learning/
         └── housing.csv
 ```
 
-Cada diretório de projeto reúne seu próprio `README.md` (enquadramento do problema, hipóteses, métricas e evolução), o notebook de desenvolvimento e os arquivos auxiliares necessários.
+Cada diretório de projeto reúne seu próprio `README.md` (enquadramento do problema, hipóteses, pipeline, métricas e resultados), o notebook de desenvolvimento e os arquivos auxiliares necessários.
 
 ---
 
@@ -38,7 +38,7 @@ Cada diretório de projeto reúne seu próprio `README.md` (enquadramento do pro
 
 - **Linguagem:** Python 3
 - **Análise e Visualização:** `pandas`, `numpy`, `matplotlib`
-- **Modelagem:** `scikit-learn` *(e `keras` / `tensorflow` nos módulos de Deep Learning)*
+- **Modelagem e Estatística:** `scikit-learn`, `scipy` *(e `keras` / `tensorflow` nos módulos de Deep Learning)*
 - **Ambiente:** Jupyter Notebook / Google Colab
 
 ---

@@ -61,51 +61,64 @@ Cada linha representa um **grupo de bairros** (chamado aqui de **Região**), a m
 | `households` | `float64` | 20.640 | Número total de domicílios |
 | `median_income` | `float64` | 20.640 | Renda média dos moradores |
 | `median_house_value` | `float64` | 20.640 | **Alvo:** preço médio dos imóveis na região |
-| `ocean_proximity` | `object` | 20.640 | Categoria de proximidade com o oceano (`<1H OCEAN`: 9.136; `INLAND`: 6.551; `NEAR OCEAN`: 2.658; `NEAR BAY`: 2.290; `ISLAND`: 5) |
+| `ocean_proximity` | `object` | 20.640 | Proximidade do oceano (`<1H OCEAN`: 9.136; `INLAND`: 6.551; `NEAR OCEAN`: 2.658; `NEAR BAY`: 2.290; `ISLAND`: 5) |
 
 ---
 
-## Etapas Concluídas e Principais Achados
+## Etapas Concluídas e Resultados
 
-### 1. Obtenção e Inspeção Inicial
-- Implementação da função `carrega_dados_do_dataset()` para download e extração automática de `housing.tgz` em `datasets/housing/housing.csv` (além da cópia já disponível em `Bases de Dados/housing.csv`).
-- Inspeção de estrutura, estatísticas descritivas (`info()`, `describe()`, `value_counts()`) e histogramas de distribuição.
+### 1. Obtenção, Inspeção e Particionamento Estratificado
+- Coleta automatizada via `carrega_dados_do_dataset()` (`datasets/housing/housing.csv`) e análise exploratória inicial (`info()`, `describe()`, `value_counts()` e histogramas).
+- Comparação entre amostragem aleatória simples, particionamento por hash (`crc32` com índice e chave geográfica `longitude * 1000 + latitude`) e **amostragem estratificada por faixas de renda** (`StratifiedShuffleSplit`, 80% treino / 20% teste → `16.512` e `4.128` instâncias), adotada no fluxo principal.
 
-### 2. Criação do Conjunto de Teste (80% Treino / 20% Teste)
-Comparação prática de três estratégias sobre as `20.640` instâncias (`16.512` treino / `4.128` teste):
-1. **Amostragem aleatória simples** com permutação via `numpy`.
-2. **Particionamento determinístico por hash (`crc32`)** usando índice da linha e identificador geográfico composto (`longitude * 1000 + latitude`).
-3. **Amostragem estratificada por renda (adotada):** discretização de `median_income` em 5 faixas (`incoming_cat` com `pd.cut` nos limites `[0, 1.5, 3.0, 4.5, 6.0, ∞]`) e divisão via `StratifiedShuffleSplit` (`test_size=0.2`, `random_state=42`), removendo `incoming_cat` após o particionamento.
+### 2. Análise Geográfica e Correlações
+- Mapas de dispersão espacial (`longitude` × `latitude`) evidenciando densidade populacional (`alpha=0.2`) e concentração de maiores valores imobiliários próximos à costa.
+- **Correlação de Pearson (`r`) com `median_house_value`:** `median_income` destacou-se como o preditor mais forte (**`+0,688`**), seguida por `latitude` (`-0,140`), `total_rooms` (`+0,137`) e `housing_median_age` (`+0,102`).
 
-### 3. Visualização Geográfica e Correlações
-- **Dispersão espacial (`longitude` × `latitude`):** identificação de áreas de alta densidade (`alpha=0.2`) e sobreposição de população (tamanho dos marcadores) com preço médio dos imóveis (mapa de cores `jet`).
-- **Correlação de Pearson (`r`) com `median_house_value`:**
-  - `median_income`: **`+0,688`** (atributo mais promissor, validado via `scatter_matrix` e dispersão dedicada)
-  - `total_rooms`: `+0,137`
-  - `housing_median_age`: `+0,102`
-  - `households`: `+0,071`
-  - `total_bedrooms`: `+0,055`
-  - `population`: `-0,020`
-  - `longitude`: `-0,051`
-  - `latitude`: `-0,140`
+### 3. Preparação dos Dados e Pipeline de Pré-processamento
+Após experimentação individual com `SimpleImputer`, `OrdinalEncoder`, `OneHotEncoder`, `MinMaxScaler` e `FunctionTransformer(np.log)`, foi construído um **`ColumnTransformer` unificado** que transforma os dados brutos em **24 atributos prontos para modelagem**:
+
+| Bloco do Pipeline | Atributos de Entrada | Transformações Aplicadas | Saída |
+| :--- | :--- | :--- | :---: |
+| `bedrooms`, `rooms_per_house`, `people_per_house` | Pares de colunas habitacionais/populacionais | `SimpleImputer(median)` → razão entre colunas (`FunctionTransformer`) → `StandardScaler` | 3 atributos de proporção |
+| `log` | `total_bedrooms`, `total_rooms`, `population`, `households`, `median_income` | `SimpleImputer(median)` → `np.log` (tratamento de cauda longa) → `StandardScaler` | 5 atributos log-padronizados |
+| `geo` | `latitude`, `longitude` | Transformador customizado `ClusterSimilarity` (`KMeans` + `rbf_kernel`, `n_clusters=10`, `gamma=1.0`) | 10 similaridades de cluster |
+| `cat` | `ocean_proximity` | `SimpleImputer(most_frequent)` → `OneHotEncoder(handle_unknown="ignore")` | 5 colunas binárias |
+| `remainder` | `housing_median_age` | `SimpleImputer(median)` → `StandardScaler` | 1 atributo padronizado |
+
+### 4. Treinamento, Validação Cruzada e Aperfeiçoamento
+Os modelos foram avaliados de forma incremental em pipelines completos (`preprocessing` + estimador):
+
+| Modelo | Avaliação | Resultado Obtido | Diagnóstico |
+| :--- | :--- | :--- | :--- |
+| `LinearRegression` | Treino completo | **RMSE = `68.972,89`** | *Underfitting* (subajuste) |
+| `DecisionTreeRegressor` | Treino completo | **MSE = `0,0`** | *Overfitting* severo |
+| `DecisionTreeRegressor` | Validação Cruzada (`cv=10`) | **MSE médio = `4,43 × 10⁹`** *(RMSE equiv. ≈ `66.559`)* | Alta variância em dados não vistos |
+| `RandomForestRegressor` | Validação Cruzada (`cv=10`) | **MSE médio = `2,21 × 10⁹`** *(RMSE equiv. ≈ `47.062`)* | Melhor desempenho entre os candidatos |
+
+#### Otimização de Hiperparâmetros
+- **`GridSearchCV`:** busca em duas grades sobre `preprocessing__geo__n_clusters` (`[5, 8, 10, 15]`) e `random_forest__max_features` (`[4, 6, 8, 10]`), totalizando **15 combinações × 5 folds (75 ajustes)**. Melhor configuração encontrada:
+  - `preprocessing__geo__n_clusters = 15`
+  - `random_forest__max_features = 6`
+- **`RandomizedSearchCV`:** busca aleatória (`n_iter=10`, `cv=3`, `scoring="neg_root_mean_squared_error"`) com distribuições `randint` em `n_clusters ∈ [3, 50)` e `max_features ∈ [2, 20)`, com o melhor estimador salvo em `final_model`.
 
 ---
 
 ## Roadmap e Próximos Passos
 
-O notebook encontra-se na abertura da etapa de **Preparação dos Dados**:
+O notebook encontra-se atualmente na etapa de **Análise dos Melhores Modelos e seus Erros**:
 
-- [x] Enquadramento do problema, hipóteses e definição da métrica (RMSE)
-- [x] Coleta automatizada e inspeção exploratória inicial
-- [x] Divisão estratificada em conjuntos de treino e teste
-- [x] Análise geográfica e estudo de correlações
-- [ ] **Preparação dos dados (etapa atual):**
-  - Imputação dos 207 valores ausentes em `total_bedrooms`
-  - Codificação da variável categórica `ocean_proximity`
-  - Engenharia de atributos (razões entre cômodos, quartos, domicílios e população)
-  - Escalonamento numérico e encadeamento em `Pipeline` / `ColumnTransformer` do `scikit-learn`
-- [ ] **Treinamento e seleção de modelos:** comparação de algoritmos de regressão por validação cruzada (RMSE)
-- [ ] **Ajuste fino (*fine-tuning*):** busca de hiperparâmetros e avaliação final no conjunto de teste estratificado
+- [x] Enquadramento do problema, hipóteses e métrica (RMSE)
+- [x] Coleta automatizada, inspeção exploratória e visualização geográfica
+- [x] Divisão estratificada em treino e teste baseada em faixas de renda
+- [x] Preparação de dados, engenharia de atributos e pipeline `ColumnTransformer` (24 features)
+- [x] Treinamento e validação cruzada (`LinearRegression`, `DecisionTreeRegressor`, `RandomForestRegressor`)
+- [x] Ajuste fino de hiperparâmetros (`GridSearchCV` e `RandomizedSearchCV`)
+- [ ] **Análise dos melhores modelos e seus erros (etapa atual):**
+  - Inspeção da importância relativa de cada atributo (`feature_importances_`)
+  - Diagnóstico de erros específicos e oportunidade de descartar atributos pouco úteis
+- [ ] **Avaliação no conjunto de teste estratificado:** medição do RMSE final e cálculo do intervalo de confiança de 95%
+- [ ] **Persistência e entrega:** serialização do pipeline treinado (ex.: `joblib`) para consumo na etapa de análise de investimentos
 
 ---
 
@@ -113,7 +126,7 @@ O notebook encontra-se na abertura da etapa de **Preparação dos Dados**:
 
 1. Instale as dependências:
    ```bash
-   pip install pandas numpy matplotlib scikit-learn jupyter
+   pip install pandas numpy matplotlib scikit-learn scipy jupyter
    ```
 2. Abra [`Machine Learning - Analise Habitacional.ipynb`](./Machine%20Learning%20-%20Analise%20Habitacional.ipynb) no Jupyter Notebook, VS Code ou Google Colab.
 3. Execute as células em sequência.
