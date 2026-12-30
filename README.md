@@ -1,15 +1,15 @@
-# Machine Learning — Estudos e Projetos Práticos
+# Machine Learning — Estudos, Fundamentos e Projetos Práticos
 
 ![Status](https://img.shields.io/badge/status-em%20desenvolvimento-yellow)
 ![Python](https://img.shields.io/badge/Python-3.x-blue)
 ![Scikit-Learn](https://img.shields.io/badge/Scikit--Learn-ML-orange)
 ![Keras & TensorFlow](https://img.shields.io/badge/Keras%20%7C%20TensorFlow-DL-red)
 
-Repositório de estudos práticos, anotações e implementações de projetos de *Machine Learning* e *Deep Learning*. Combina projetos guiados pelo livro **Mãos à Obra: Aprendizado de Máquina com Scikit-Learn, Keras & TensorFlow (3ª edição)** com aplicações independentes em bases reais (como datasets do Kaggle e OpenML).
+Repositório de estudos práticos, implementações matemáticas do zero e projetos de *Machine Learning* e *Deep Learning*. Combina os módulos do livro **Mãos à Obra: Aprendizado de Máquina com Scikit-Learn, Keras & TensorFlow (3ª edição)** com aplicações independentes em bases reais (Kaggle e OpenML).
 
 ---
 
-## Projetos
+## Projetos e Módulos
 
 ### Regressão
 
@@ -22,9 +22,15 @@ Repositório de estudos práticos, anotações e implementações de projetos de
 
 | Projeto | Base / Origem | Abordagem e Destaques | Status |
 | :--- | :--- | :--- | :---: |
-| [**Classificação com MNIST**](./Classifica%C3%A7%C3%A3o/Machine%20Learning%20-%20Classifica%C3%A7%C3%A3o%20com%20MNIST.ipynb) | MNIST 784 *(OpenML / Livro — Cap. 3)* | Classificação binária (`SGDClassifier` F1 `0,747` vs. `RandomForestClassifier` F1 `0,936`), curva *Precision-Recall*, multiclasse (`SVC`, `OneVsRestClassifier`, `SGDClassifier`) e análise de erros | 🚧 Em andamento *(análise de erros)* |
+| [**Classificação com MNIST**](./Classifica%C3%A7%C3%A3o/Machine%20Learning%20-%20Classifica%C3%A7%C3%A3o%20com%20MNIST.ipynb) | MNIST 784 *(OpenML / Livro — Cap. 3)* | Classificação binária (`SGDClassifier` F1 `0,747` vs. `RandomForestClassifier` F1 `0,936`), curva *Precision-Recall*, multiclasse (`SVC`, `OneVsRestClassifier`, `SGDClassifier` + `StandardScaler` com **acurácia média de `89,7%`** em `cv=3`) e matrizes de confusão (absoluta e normalizada) | 🚧 Em andamento *(análise de erros e extensões)* |
 
-> *Próximos módulos planejados: Treinamento de Modelos, SVMs, Árvores de Decisão, Ensembles, Redução de Dimensionalidade e Redes Neurais.*
+### Fundamentos — Treinamento de Modelos (*From Scratch*)
+
+| Módulo | Origem | Conceitos Implementados em NumPy | Status |
+| :--- | :--- | :--- | :---: |
+| [**Treinamento de Modelos**](./Treinando%20Modelos/Machine%20Learning%20-%20Treinamento%20de%20Modelos.ipynb) | Livro — Cap. 4 *(desabstração matemática)* | Representação vetorial/matricial da Regressão Linear, função de custo **MSE**, **Equação Normal** (matriz de Gram e inversa $2 \times 2$) e **Gradiente Descendente em Lote (*Batch*)** (custo, vetor gradiente e passo por época) | 🚧 Em andamento *(GD Estocástico, Mini-Batch, Polinomial e Regularização)* |
+
+> *Próximos módulos planejados: SVMs, Árvores de Decisão, Ensembles, Redução de Dimensionalidade e Redes Neurais.*
 
 ---
 
@@ -35,26 +41,28 @@ machine_learning/
 ├── README.md
 ├── Classificação/
 │   └── Machine Learning - Classificação com MNIST.ipynb
-└── Regressão/
-    ├── Análise Habitacional/
-    │   ├── README.md
-    │   ├── Machine Learning - Analise Habitacional.ipynb
-    │   └── Bases de Dados/
-    │       └── housing.csv
-    └── Análise Veicular/
-        ├── Machine Learning - Análise Veicular.ipynb
-        └── Base de Dados/
-            └── Car details v3.csv  (+ arquivos auxiliares da base CarDekho)
+├── Regressão/
+│   ├── Análise Habitacional/
+│   │   ├── README.md
+│   │   ├── Machine Learning - Analise Habitacional.ipynb
+│   │   └── Bases de Dados/
+│   │       └── housing.csv
+│   └── Análise Veicular/
+│       ├── Machine Learning - Análise Veicular.ipynb
+│       └── Base de Dados/
+│           └── Car details v3.csv  (+ arquivos auxiliares da base CarDekho)
+└── Treinando Modelos/
+    └── Machine Learning - Treinamento de Modelos.ipynb
 ```
 
-Os projetos são organizados por **tipo de tarefa** (`Regressão/`, `Classificação/`, etc.). Projetos concluídos contam com um `README.md` próprio detalhando enquadramento do problema, hipóteses, pipeline, métricas e resultados.
+O repositório é organizado por **frente de estudo** — combinando diretórios por tipo de tarefa (`Regressão/`, `Classificação/`) e módulos dedicados aos fundamentos internos dos algoritmos (`Treinando Modelos/`). Projetos concluídos contam com um `README.md` próprio detalhando enquadramento do problema, hipóteses, pipeline, métricas e resultados.
 
 ---
 
 ## Stack e Como Executar
 
 - **Linguagem:** Python 3
-- **Manipulação e Visualização:** `pandas`, `numpy`, `matplotlib`
+- **Computação Numérica, Dados e Visualização:** `numpy`, `pandas`, `matplotlib`
 - **Modelagem e Estatística:** `scikit-learn`, `scipy` *(e `keras` / `tensorflow` nos módulos de Deep Learning)*
 - **Acesso a Datasets:** `kagglehub`, `sklearn.datasets` (OpenML)
 - **Ambiente:** Jupyter Notebook / Google Colab
