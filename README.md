@@ -24,11 +24,11 @@ Repositório de estudos práticos, implementações matemáticas do zero e proje
 | :--- | :--- | :--- | :---: |
 | [**Classificação com MNIST**](./Classifica%C3%A7%C3%A3o/Machine%20Learning%20-%20Classifica%C3%A7%C3%A3o%20com%20MNIST.ipynb) | MNIST 784 *(OpenML / Livro — Cap. 3)* | Classificação binária (`SGDClassifier` F1 `0,747` vs. `RandomForestClassifier` F1 `0,936`), curva *Precision-Recall*, multiclasse (`SVC`, `OneVsRestClassifier`, `SGDClassifier` + `StandardScaler` com **acurácia média de `89,7%`** em `cv=3`) e matrizes de confusão (absoluta e normalizada) | 🚧 Em andamento *(análise de erros e extensões)* |
 
-### Fundamentos — Treinamento de Modelos (*From Scratch*)
+### Fundamentos — Treinamento de Modelos (*From Scratch* & Scikit-Learn)
 
-| Módulo | Origem | Conceitos Implementados em NumPy | Status |
+| Módulo | Origem | Conceitos e Implementações | Status |
 | :--- | :--- | :--- | :---: |
-| [**Treinamento de Modelos**](./Treinando%20Modelos/Machine%20Learning%20-%20Treinamento%20de%20Modelos.ipynb) | Livro — Cap. 4 *(desabstração matemática)* | Representação vetorial/matricial da Regressão Linear, função de custo **MSE**, **Equação Normal** (matriz de Gram e inversa $2 \times 2$) e **Gradiente Descendente em Lote (*Batch*)** (custo, vetor gradiente e passo por época) | 🚧 Em andamento *(GD Estocástico, Mini-Batch, Polinomial e Regularização)* |
+| [**Treinamento de Modelos**](./Treinando%20Modelos/Machine%20Learning%20-%20Treinamento%20de%20Modelos.ipynb) | Livro — Cap. 4 *(desabstração matemática)* | **Em NumPy (*from scratch*):** Regressão Linear vetorial/matricial, **MSE**, **Equação Normal** (matriz de Gram e inversa $2 \times 2$), **Gradiente Descendente em Lote (*Batch*)** e **Gradiente Descendente Estocástico (SGD)**.<br>**Com Scikit-Learn:** **Regressão Polinomial** de grau 2 (`PolynomialFeatures` + `LinearRegression`) sobre dados não lineares com ruído | 🚧 Em andamento *(Mini-Batch, Curvas de Aprendizado, Regularização e Regressão Logística/Softmax)* |
 
 > *Próximos módulos planejados: SVMs, Árvores de Decisão, Ensembles, Redução de Dimensionalidade e Redes Neurais.*
 
